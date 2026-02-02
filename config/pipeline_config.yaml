@@ -1,0 +1,70 @@
+# Pipeline Configuration
+kafka:
+  bootstrap_servers: "localhost:9092"
+  topics:
+    raw_data: "training-data-raw"
+    processed_data: "training-data-processed"
+  consumer_group: "llm-training-consumer"
+
+flink:
+  parallelism: 2
+  checkpoint_interval: 60000  # 1 minute
+  checkpoint_dir: "file:///tmp/flink-checkpoints"
+
+iceberg:
+  catalog_name: "training_catalog"
+  catalog_type: "hadoop"
+  warehouse_path: "file:///tmp/iceberg-warehouse"
+  namespace: "llm_training"
+  tables:
+    raw_data: "raw_training_data"
+    processed_data: "processed_training_data"
+
+training:
+  model:
+    name: "meta-llama/Llama-2-7b-hf"  # Example HuggingFace model
+    # name: "google/flan-t5-base"  # Alternative smaller model
+    cache_dir: "./models/cache"
+
+  peft:
+    method: "lora"  # lora, prefix_tuning, p_tuning, prompt_tuning
+    lora_r: 8
+    lora_alpha: 32
+    lora_dropout: 0.1
+    target_modules: ["q_proj", "v_proj"]  # For LLaMA
+    # target_modules: ["q", "v"]  # For T5
+
+  lightning:
+    accelerator: "auto"
+    devices: 1
+    precision: "bf16-mixed"
+    max_epochs: 3
+    accumulate_grad_batches: 4
+    gradient_clip_val: 1.0
+
+  dataloader:
+    batch_size: 4
+    num_workers: 4
+    max_length: 512
+
+  optimizer:
+    learning_rate: 2.0e-4
+    weight_decay: 0.01
+
+  schedule: "weekly"  # cron: "0 0 * * 0" (Every Sunday at midnight)
+
+  output_dir: "./models/checkpoints"
+  logging_dir: "./logs"
+
+mlflow:
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "llm_continuous_training"
+
+data_quality:
+  min_text_length: 10
+  max_text_length: 2048
+  remove_duplicates: true
+
+monitoring:
+  enable_metrics: true
+  metrics_topic: "training-metrics"

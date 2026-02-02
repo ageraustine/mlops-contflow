@@ -1,0 +1,28 @@
+FROM apache/airflow:2.8.0-python3.10
+
+USER root
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    git \
+    curl \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+USER airflow
+
+# Copy requirements
+COPY requirements.txt /tmp/requirements.txt
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Copy source code
+COPY --chown=airflow:root ./src /opt/airflow/src
+
+# Set Python path
+ENV PYTHONPATH="${PYTHONPATH}:/opt/airflow"
+
+# Initialize Airflow DB
+RUN airflow db init || true
